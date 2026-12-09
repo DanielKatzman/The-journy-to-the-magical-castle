@@ -141,6 +141,19 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Character.h" />
+    <ClInclude Include="Human.h" />
+    <ClInclude Include="Interactable.h" />
+    <ClInclude Include="Item.h" />
+    <ClInclude Include="LootTable.h" />
+    <ClInclude Include="Monster.h" />
+    <ClInclude Include="Pet.h" />
+    <ClInclude Include="Potion.h" />
+    <ClInclude Include="Skill.h" />
+    <ClInclude Include="Sword.h" />
+    <ClInclude Include="World.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
