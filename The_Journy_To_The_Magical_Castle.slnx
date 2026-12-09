@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="The_Journy_To_The_Magical_Castle/The_Journy_To_The_Magical_Castle.vcxproj" />
+</Solution>
