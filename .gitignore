@@ -361,3 +361,18 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Native C++ output, including builds outside the Visual Studio x64/Debug folders.
+[Bb]uild/
+*.exe
+*.dll
+*.lib
+*.exp
+*.idb
+*.o
+*.a
+*.gch
+*.tlog/
+
+# Keep shared project definitions in Git: *.slnx, *.vcxproj and *.vcxproj.filters.
+# Personal settings (*.user, *.suo and .vs/) are excluded above.
