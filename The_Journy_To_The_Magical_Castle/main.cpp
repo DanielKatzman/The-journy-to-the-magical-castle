@@ -47,7 +47,67 @@ void startGame(World& world) {
     readLine("Knight's name: ", name);
     int element = readNumber("Element: 1 Wind, 2 Water, 3 Light: ", 1, 3);
     world.newGame(name, static_cast<Skill::Element>(element - 1));
+    std::cout << "\nThe Dark Wizard has put the princess into a magical sleep.\n"
+              << "The king gives you the Resurrection Stone. Find the All-Knowing Monk\n"
+              << "and bring back the potion that can break the spell.\n"
+              << "You enter the Dark Forest. A Forest Mouse blocks the path.\n";
     world.writeStatus(std::cout);
+}
+
+void showReward(World::RewardOutcome reward) {
+    using Outcome = World::RewardOutcome;
+    switch (reward) {
+    case Outcome::NONE: break;
+    case Outcome::NO_ELIGIBLE_ITEM:
+        std::cout << "No eligible loot remains.\n"; break;
+    case Outcome::SWORD_EQUIPPED:
+        std::cout << "A new sword was equipped. View equipment with 6.\n"; break;
+    case Outcome::POTION_ADDED:
+        std::cout << "A potion was added to your bag.\n"; break;
+    case Outcome::SWORD_DISCARDED:
+        std::cout << "Kept your current sword. The new sword was discarded.\n"; break;
+    case Outcome::POTION_BAG_FULL:
+        std::cout << "Potion bag full. The new potion was discarded.\n"; break;
+    }
+}
+
+void showBattleEnd(const World& world, World::Encounter encounter) {
+    if (world.isBattleActive() || encounter == World::Encounter::NONE)
+        return;
+    using Encounter = World::Encounter;
+    bool completed = false;
+    switch (encounter) {
+    case Encounter::FOREST: completed = world.isAreaUnlocked(World::Area::HILLS); break;
+    case Encounter::KNIGHTS: completed = world.isAreaUnlocked(World::Area::CASTLE); break;
+    case Encounter::GENERAL: completed = world.isGeneralDefeated(); break;
+    case Encounter::CASTLE: completed = world.hasWon(); break;
+    case Encounter::NONE: break;
+    }
+    if (!completed) {
+        std::cout << "The Resurrection Stone brings you back to the start of this area.\n"
+                  << "HP and MP restored. Your progress is safe.\n";
+        return;
+    }
+    switch (encounter) {
+    case Encounter::FOREST:
+        if (world.getInteractionCount() > 0)
+            std::cout << "Spark the Firefly appears! Recruit her with 4 or return later.\n";
+        std::cout << "The All-Knowing Monk points you toward the Hills of Light (3).\n";
+        break;
+    case Encounter::KNIGHTS:
+        std::cout << "The three knights fall. The castle is open.\n"
+                  << "Defeat the General (4) to weaken the Wizard by 8 HP,\n"
+                  << "or enter the castle (3) and give up the shortcut.\n";
+        break;
+    case Encounter::GENERAL:
+        std::cout << "Shortcut unlocked. The Dark Wizard loses 8 starting HP.\n";
+        break;
+    case Encounter::CASTLE:
+        std::cout << "\nVictory! You recover the spell-breaking potion from the Wizard.\n"
+                  << "Back at the palace, the princess opens her eyes. The spell is broken.\n";
+        break;
+    case Encounter::NONE: break;
+    }
 }
 
 void showMenu(const World& world) {
@@ -91,7 +151,15 @@ void handleChoice(World& world, int choice) {
             throw std::logic_error("Finish the battle before travelling.");
         world.writeAreas(std::cout);
         int area = readNumber("Area: ", 1, World::AREA_COUNT);
+        bool firstCastleVisit = area == 3 && !world.hasEnteredCastle();
         world.chooseArea(static_cast<World::Area>(area - 1));
+        if (firstCastleVisit) {
+            std::cout << (world.isGeneralDefeated() ? "You take the shortcut.\n" : "You take the long road.\n")
+                      << "\"Where is the Monk?\" you call. A figure steps out of the smoke.\n"
+                      << "\"The Monk was a disguise! I am the Dark Wizard. I cursed the princess,\n"
+                      << "and you followed me straight into my castle!\"\n";
+        }
+        world.writeStatus(std::cout);
         break;
     }
     case 4: {
@@ -99,8 +167,11 @@ void handleChoice(World& world, int choice) {
         int count = world.getInteractionCount();
         if (count > 0) {
             int entity = readNumber("Encounter (0 to go back): ", 0, count);
-            if (entity != 0)
+            if (entity != 0) {
                 world.interactWith(entity - 1);
+                std::cout << (world.isBattleActive() ? "Battle begins. You move first.\n"
+                             : "Spark joins you! Use 8 once per battle for +3 damage.\n");
+            }
         }
         break;
     }
@@ -108,7 +179,17 @@ void handleChoice(World& world, int choice) {
         world.writeTargets(std::cout);
         int target = readNumber("Enemy: ", 1, world.getTargetCount());
         int attack = readNumber("Attack: 1 Normal, 2 Spell: ", 1, 2);
-        world.performTurn(static_cast<World::Action>(attack), target - 1);
+        World::Encounter encounter = world.getActiveEncounter();
+        int oldLevel = world.getHero()->getLevel();
+        int experience = world.getTarget(target - 1).getExperienceReward();
+        World::RewardOutcome reward = world.performTurn(static_cast<World::Action>(attack), target - 1);
+        if (reward != World::RewardOutcome::NONE)
+            std::cout << "Enemy defeated. +" << experience << " XP.\n";
+        if (world.getHero()->getLevel() > oldLevel)
+            std::cout << "Level " << world.getHero()->getLevel() << "! HP and MP refilled.\n";
+        showReward(reward);
+        showBattleEnd(world, encounter);
+        world.writeStatus(std::cout);
         break;
     }
     case 6:
@@ -122,12 +203,21 @@ void handleChoice(World& world, int choice) {
             break;
         }
         int potion = readNumber("Potion (0 to go back): ", 0, count);
-        if (potion != 0 && !world.drinkPotion(potion - 1))
-            std::cout << "That meter is full. Potion and turn saved.\n";
+        if (potion != 0) {
+            World::Encounter encounter = world.getActiveEncounter();
+            if (!world.drinkPotion(potion - 1))
+                std::cout << "That meter is full. Potion and turn saved.\n";
+            else {
+                std::cout << "Potion used.\n";
+                showBattleEnd(world, encounter);
+                world.writeStatus(std::cout);
+            }
+        }
         break;
     }
     case 8:
         world.requestPetAssist();
+        std::cout << "Spark is ready. Your next attack gets +3 damage.\n";
         break;
     }
 }
@@ -135,7 +225,7 @@ void handleChoice(World& world, int choice) {
 
 int main() {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
-    World world(std::cout);
+    World world;
     std::cout << "The Journey to the Magical Castle\n";
 
     while (true) {

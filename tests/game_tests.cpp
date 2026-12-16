@@ -7,6 +7,7 @@
 #include "Potion.h"
 #include "Sword.h"
 #include <cassert>
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -15,8 +16,34 @@ using Element = Skill::Element;
 using Action = World::Action;
 using Area = World::Area;
 using Encounter = World::Encounter;
+using Outcome = World::RewardOutcome;
 
 namespace {
+void testRewardEligibility() {
+    Human hero("Level check", Element::WIND);
+    const Sword* startingSword = &hero.getSword();
+    const int startingPotions = hero.getPotionCount();
+    assert(!hero.receiveReward(new Sword(7, 5, 2)));
+    assert(&hero.getSword() == startingSword && hero.getAttackDamage() == 8);
+    assert(!hero.receiveReward(new Potion(Potion::Effect::HEALTH, 12, 2)));
+    assert(hero.getPotionCount() == startingPotions);
+
+    hero += 50;
+    assert(hero.getLevel() == 2);
+    assert(hero.receiveReward(new Sword(7, 5, 2)));
+    assert(hero.getSword().getMinimumLevel() == 2);
+    assert(hero.receiveReward(new Potion(Potion::Effect::HEALTH, 12, 2)));
+    assert(hero.getPotionCount() == startingPotions + 1);
+
+    hero += 20;
+    const int level = hero.getLevel();
+    try { hero += -1; assert(false); }
+    catch (const std::invalid_argument&) {}
+    try { hero += INT_MAX; assert(false); }
+    catch (const std::overflow_error&) {}
+    assert(hero.getLevel() == level && hero.getExperience() == 20);
+}
+
 void testHero() {
     Human h("Ada", Element::WATER);
     assert(h.getLevel() == 1 && h.getHitPoints() == 30 && h.getMagic() == 10);
@@ -106,6 +133,10 @@ void testInvalidActions() {
     Monster outsider(w, Monster::Type::MOUSE, 5, 2);
     try { w.startBattle(outsider); assert(false); }
     catch (const std::invalid_argument&) {}
+    Pet unownedPet(w);
+    try { w.recruitPet(unownedPet); assert(false); }
+    catch (const std::logic_error&) {}
+    assert(!hero->getPet());
     assert(!outsider.claimReward());
     outsider -= 5;
     assert(outsider.claimReward() && !outsider.claimReward());
@@ -195,7 +226,14 @@ void fight(World& w, Encounter expected, bool shortcut = false) {
                 assert(w.drinkPotion(0));
                 ++potionsUsed;
             } else {
-                w.performTurn(spell ? Action::CAST_SKILL : Action::NORMAL_ATTACK, index);
+                Outcome reward = w.performTurn(spell ? Action::CAST_SKILL : Action::NORMAL_ATTACK, index);
+                assert((reward != Outcome::NONE) == kill);
+                if (reward == Outcome::POTION_ADDED)
+                    assert(hero->getPotionCount() == oldBag + 1);
+                if (reward == Outcome::POTION_BAG_FULL)
+                    assert(oldBag == Human::MAX_POTIONS && hero->getPotionCount() == oldBag);
+                if (reward == Outcome::NO_ELIGIBLE_ITEM)
+                    assert(oldLoot == 0);
             }
             ++turns;
             assert(turns < 100);
@@ -254,7 +292,9 @@ void play(bool shortcut, Element element) {
     assert(w.isAreaUnlocked(Area::CASTLE) && w.getInteractionCount() == 1);
     if (shortcut)
         fight(w, Encounter::GENERAL);
+    assert(w.isGeneralDefeated() == shortcut && !w.hasEnteredCastle());
     w.chooseArea(Area::CASTLE);
+    assert(w.hasEnteredCastle());
     w.chooseArea(Area::HILLS);
     assert(w.getInteractionCount() == 0);
     w.chooseArea(Area::CASTLE);
@@ -268,6 +308,7 @@ void play(bool shortcut, Element element) {
 }
 
 int main() {
+    testRewardEligibility();
     testHero();
     testLoot();
     testInvalidActions();

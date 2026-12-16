@@ -34,7 +34,7 @@ Monster::Monster(World& world, Type type, int maxHitPoints, int attackDamage)
 
 Monster::Type Monster::getType() const noexcept { return type; }
 Skill::Element Monster::getWeakness() const noexcept { return weakness; }
-double Monster::getExperienceReward() const noexcept { return experienceReward; }
+int Monster::getExperienceReward() const noexcept { return experienceReward; }
 bool Monster::hasRewardBeenClaimed() const noexcept { return rewardClaimed; }
 int Monster::getAttackDamage() const { return attackDamage; }
 

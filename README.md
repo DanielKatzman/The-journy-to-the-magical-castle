@@ -59,9 +59,9 @@ encounter. The final quest potion is awarded independently of ordinary loot.
 All game files are in `The_Journy_To_The_Magical_Castle/`. Each class has
 a header and a matching implementation. No external libraries are required.
 
-- `main.cpp` reads complete lines, checks input, and dispatches the eight actions.
-- `World.cpp` validates encounters, resolves turns and rewards, unlocks areas and handles revival. The optional `World(std::ostream&)` constructor lets the menu receive story and battle messages. The supplied stream must outlive the world.
-- `Human.cpp` handles the hero's skill, level, equipped sword, companion and potion array.
+- `main.cpp` reads complete lines, checks input, dispatches the eight actions and prints narrative/action messages.
+- `World.cpp` validates encounters, resolves turns and rewards, unlocks areas and handles revival. State-changing methods do no output. `performTurn` returns a small `RewardOutcome` enum for the menu to display. Explicit `write...` methods only format object state to a supplied stream.
+- `Human.cpp` handles the hero's skill, integer XP, level, equipped sword, companion and potion array. `receiveReward` rejects and deletes rewards above the hero's level. Pet adoption is a private `adoptPet(Pet&)` handoff available only to the owning World; the optional owned member remains `Pet*`.
 - `LootTable.cpp` transfers ownership on a draw and uses virtual `clone()` for deep copies.
 - `GameUtils.h` contains the shared random roll and element display functions.
 
@@ -73,8 +73,8 @@ After building with CMake, run the tests from the repository root.
 (cd build && ctest --output-on-failure)
 ```
 
-The separate `tests/game_tests.cpp` executable checks ownership, level-ups,
-invalid actions and 600 seeded journeys across both routes and all three
+The separate `tests/game_tests.cpp` executable checks reward-level eligibility,
+ownership, integer level-ups, invalid actions, reward outcomes and 600 seeded journeys across both routes and all three
 elements. The exact encounters depend on the platform's random number generator.
 
 ## Files committed to Git

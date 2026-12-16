@@ -1,8 +1,7 @@
 #include "World.h"
 #include "GameUtils.h"
+#include "Item.h"
 #include "Pet.h"
-#include "Potion.h"
-#include "Sword.h"
 #include <ostream>
 #include <stdexcept>
 
@@ -27,16 +26,14 @@ World::World()
       castleEntered(false), petLotteryDone(false), won(false),
       activeEncounter(Encounter::NONE), firstTargetIndex(0), targetCount(0) {}
 
-World::World(std::ostream& out) : World() {
-    events = &out;
-}
-
 World::~World() {
     clearGame();
 }
 
 bool World::hasGame() const noexcept { return hero != nullptr; }
 bool World::hasWon() const noexcept { return won; }
+bool World::hasEnteredCastle() const noexcept { return castleEntered; }
+bool World::isGeneralDefeated() const noexcept { return generalDefeated; }
 bool World::isBattleActive() const noexcept { return activeEncounter != Encounter::NONE; }
 World::Area World::getCurrentArea() const noexcept { return currentArea; }
 World::Encounter World::getActiveEncounter() const noexcept { return activeEncounter; }
@@ -95,12 +92,6 @@ void World::newGame(const char* heroName, Skill::Element element) {
     } catch (...) {
         clearGame();
         throw;
-    }
-    if (events) {
-        *events << "\nThe Dark Wizard has put the princess into a magical sleep.\n"
-                << "The king gives you the Resurrection Stone. Find the All-Knowing Monk\n"
-                << "and bring back the potion that can break the spell.\n"
-                << "You enter the Dark Forest. A Forest Mouse blocks the path.\n";
     }
 }
 
@@ -162,17 +153,8 @@ void World::chooseArea(Area area) {
         throw std::invalid_argument("Choose an unlocked area.");
 
     currentArea = area;
-    if (events)
-        *events << "Area: " << AREA_NAMES[static_cast<int>(area)] << '\n';
-    if (area == Area::CASTLE && !castleEntered) {
+    if (area == Area::CASTLE)
         castleEntered = true;
-        if (events) {
-            *events << (generalDefeated ? "You take the shortcut.\n" : "You take the long road.\n")
-                    << "\"Where is the Monk?\" you call. A figure steps out of the smoke.\n"
-                    << "\"The Monk was a disguise! I am the Dark Wizard. I cursed the princess,\n"
-                    << "and you followed me straight into my castle!\"\n";
-        }
-    }
 }
 
 bool World::canStartEncounter(Encounter encounter) const {
@@ -235,10 +217,8 @@ void World::recruitPet(Pet& companion) {
     requirePlayable();
     if (isBattleActive() || currentArea != Area::FOREST || wildPet != &companion)
         throw std::logic_error("Spark is not available here.");
-    hero->adoptPet(wildPet);
+    hero->adoptPet(companion);
     wildPet = nullptr;
-    if (events)
-        *events << "Spark joins you! Use 8 once per battle for +3 damage.\n";
 }
 
 void World::startBattle(Monster& monster) {
@@ -275,8 +255,6 @@ void World::prepareEncounter(Encounter encounter) {
     case Encounter::CASTLE:  firstTargetIndex = WIZARD; break;
     case Encounter::NONE:    targetCount = 0; break;
     }
-    if (events)
-        *events << "Battle begins. You move first.\n";
 }
 
 const Monster& World::getTarget(int index) const {
@@ -291,7 +269,7 @@ Monster& World::targetAt(int index) {
     return *monsters[firstTargetIndex + index];
 }
 
-void World::performTurn(Action action, int targetIndex) {
+World::RewardOutcome World::performTurn(Action action, int targetIndex) {
     requirePlayable();
     if (!isBattleActive())
         throw std::logic_error("Start a battle with option 4 first.");
@@ -311,47 +289,30 @@ void World::performTurn(Action action, int targetIndex) {
     }
 
     target -= damage;
-    if (events)
-        *events << "You hit enemy " << targetIndex + 1 << " for " << damage
-                << " damage. HP left: " << target.getHitPoints() << ".\n";
+    RewardOutcome reward = RewardOutcome::NONE;
     if (!target.isAlive())
-        onMonsterDefeated(target);
+        reward = onMonsterDefeated(target);
 
     performEnemyTurn();
+    return reward;
 }
 
-void World::onMonsterDefeated(Monster& monster) {
+World::RewardOutcome World::onMonsterDefeated(Monster& monster) {
     if (!monster.claimReward())
-        return;
+        return RewardOutcome::NONE;
 
-    int oldLevel = hero->getLevel();
     *hero += monster.getExperienceReward();
-    if (events) {
-        *events << "Enemy defeated. +" << monster.getExperienceReward() << " XP.\n";
-        if (hero->getLevel() != oldLevel)
-            *events << "Level " << hero->getLevel() << "! HP and MP refilled.\n";
-    }
 
     // The new level determines which drops are eligible.
     Item* reward = lootTable.takeRandom(hero->getLevel());
-    if (!reward) {
-        if (events)
-            *events << "No eligible loot remains.\n";
-        return;
-    }
+    if (!reward)
+        return RewardOutcome::NO_ELIGIBLE_ITEM;
     bool isSword = reward->getKind() == Item::Kind::SWORD;
     bool kept = hero->receiveReward(reward);
     // A rejected reward has already been deleted.
-    if (events) {
-        if (kept) {
-            *events << (isSword ? "Equipped: " : "Added: ");
-            reward->write(*events);
-            *events << '\n';
-        } else {
-            *events << (isSword ? "Kept your current sword.\n"
-                                : "Potion bag full. The new potion was discarded.\n");
-        }
-    }
+    if (isSword)
+        return kept ? RewardOutcome::SWORD_EQUIPPED : RewardOutcome::SWORD_DISCARDED;
+    return kept ? RewardOutcome::POTION_ADDED : RewardOutcome::POTION_BAG_FULL;
 }
 
 void World::performEnemyTurn() {
@@ -363,8 +324,6 @@ void World::performEnemyTurn() {
         anyoneAlive = true;
         int damage = enemy.getAttackDamage();
         *hero -= damage;
-        if (events)
-            *events << "Enemy " << i + 1 << " hits you for " << damage << " HP.\n";
         if (!hero->isAlive()) {
             reviveHero();
             return;
@@ -378,9 +337,6 @@ bool World::drinkPotion(int index) {
     requirePlayable();
     if (!hero->drinkPotion(index))
         return false;
-    if (events)
-        *events << "Potion used. HP " << hero->getHitPoints()
-                << ", MP " << hero->getMagic() << ".\n";
     if (isBattleActive())
         performEnemyTurn();
     return true;
@@ -393,8 +349,6 @@ void World::requestPetAssist() {
     if (!hero->getPet())
         throw std::logic_error("No companion has joined you.");
     hero->getPet()->assist(*hero);
-    if (events)
-        *events << "Spark is ready. Your next attack gets +3 damage.\n";
 }
 
 void World::finishEncounter() {
@@ -406,31 +360,17 @@ void World::finishEncounter() {
             if (roll(0, 1) == 1)
                 wildPet = new Pet(*this);
         }
-        if (events) {
-            if (wildPet)
-                *events << "Spark the Firefly appears! Recruit her with 4 or return later.\n";
-            *events << "The All-Knowing Monk points you toward the Hills of Light (3).\n";
-        }
         break;
     case Encounter::KNIGHTS:
         areaCleared[HILLS] = true;
-        if (events)
-            *events << "The three knights fall. The castle is open.\n"
-                    << "Defeat the General (4) to weaken the Wizard by 8 HP,\n"
-                    << "or enter the castle (3) and give up the shortcut.\n";
         break;
     case Encounter::GENERAL:
         generalDefeated = true;
         *monsters[WIZARD] -= SHORTCUT_DAMAGE;
-        if (events)
-            *events << "Shortcut unlocked. The Dark Wizard loses 8 starting HP.\n";
         break;
     case Encounter::CASTLE:
         areaCleared[CASTLE] = true;
         won = true;
-        if (events)
-            *events << "\nVictory! You recover the spell-breaking potion from the Wizard.\n"
-                    << "Back at the palace, the princess opens her eyes. The spell is broken.\n";
         break;
     case Encounter::NONE:
         break;
@@ -448,10 +388,6 @@ void World::reviveHero() {
     }
     hero->revive();
     resetBattle();
-    if (events)
-        *events << "The Resurrection Stone brings you back to the start of the "
-                << AREA_NAMES[static_cast<int>(currentArea)]
-                << ". HP and MP restored. Your progress is safe.\n";
 }
 
 void World::writeStatus(std::ostream& out) const {

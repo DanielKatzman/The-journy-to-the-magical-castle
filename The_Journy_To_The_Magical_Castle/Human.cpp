@@ -5,7 +5,6 @@
 #include "Sword.h"
 #include <cctype>
 #include <climits>
-#include <cmath>
 #include <cstring>
 #include <ostream>
 #include <stdexcept>
@@ -42,7 +41,7 @@ void Human::clearPotions() noexcept {
 }
 
 const char* Human::getName() const noexcept { return name; }
-double Human::getExperience() const noexcept { return experience; }
+int Human::getExperience() const noexcept { return experience; }
 int Human::getMagic() const noexcept { return magic; }
 int Human::getMaxMagic() const noexcept { return maxMagic; }
 const Skill& Human::getSkill() const noexcept { return skill; }
@@ -65,22 +64,21 @@ void Human::setName(const char* newName) {
     std::memmove(name, newName, std::strlen(newName) + 1);
 }
 
-void Human::levelUp() {
-    setLevel(getLevel() + 1);
-    restoreHealth();
-    magic = maxMagic;
-}
-
-Human& Human::operator+=(double amount) {
-    if (amount < 0 || !std::isfinite(amount))
+Human& Human::operator+=(int amount) {
+    if (amount < 0)
         throw std::invalid_argument("Invalid experience reward.");
-    if ((experience + amount) / EXPERIENCE_PER_LEVEL >= INT_MAX - getLevel() + 1.0)
+    if (amount > INT_MAX - experience)
+        throw std::overflow_error("Experience limit reached.");
+    int total = experience + amount;
+    int gainedLevels = total / EXPERIENCE_PER_LEVEL;
+    if (gainedLevels > INT_MAX - getLevel())
         throw std::overflow_error("Level limit reached.");
 
-    experience += amount;
-    while (experience >= EXPERIENCE_PER_LEVEL) {
-        experience -= EXPERIENCE_PER_LEVEL;
-        levelUp();
+    experience = total % EXPERIENCE_PER_LEVEL;
+    if (gainedLevels > 0) {
+        setLevel(getLevel() + gainedLevels);
+        restoreHealth();
+        magic = maxMagic;
     }
     return *this;
 }
@@ -108,6 +106,10 @@ bool Human::shouldReplaceSword(const Sword& replacement) const noexcept {
 bool Human::receiveReward(Item* reward) {
     if (!reward)
         throw std::invalid_argument("Missing reward.");
+    if (reward->getMinimumLevel() > getLevel()) {
+        delete reward;
+        return false;
+    }
 
     if (reward->getKind() == Item::Kind::SWORD) {
         Sword* replacement = static_cast<Sword*>(reward);
@@ -126,10 +128,10 @@ bool Human::receiveReward(Item* reward) {
     return false;
 }
 
-void Human::adoptPet(Pet* companion) {
-    if (!companion || pet)
+void Human::adoptPet(Pet& companion) {
+    if (pet)
         throw std::logic_error("Cannot adopt this companion.");
-    pet = companion;
+    pet = &companion;
 }
 
 int Human::applyPetAssist(int damage) noexcept {

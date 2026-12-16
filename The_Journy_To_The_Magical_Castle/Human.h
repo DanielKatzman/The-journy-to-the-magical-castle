@@ -8,8 +8,10 @@ class Item;
 class Sword;
 class Potion;
 class Pet;
+class World;
 
 class Human : public Character {
+    friend class World; // Only the owning manager may transfer its wild Pet.
 public:
     static constexpr int MAX_NAME_LENGTH = 40;
     static constexpr int MAX_POTIONS = 6;
@@ -19,7 +21,7 @@ public:
 
 private:
     char name[MAX_NAME_LENGTH + 1];
-    double experience;
+    int experience;
     int magic;
     int maxMagic;
     Sword* sword;       // Owns exactly one equipped sword after construction.
@@ -31,7 +33,7 @@ private:
     void clearPotions() noexcept;
     bool shouldReplaceSword(const Sword& replacement) const noexcept;
     int applyPetAssist(int damage) noexcept;
-    void levelUp();
+    void adoptPet(Pet& companion); // Takes ownership; World clears wildPet.
 
 public:
     // Creates starting sword, potion array, health potion and magic potion.
@@ -42,7 +44,7 @@ public:
 
     const char* getName() const noexcept;
     void setName(const char* name);
-    double getExperience() const noexcept;
+    int getExperience() const noexcept;
     int getMagic() const noexcept;
     int getMaxMagic() const noexcept;
     const Skill& getSkill() const noexcept;
@@ -53,16 +55,15 @@ public:
     Pet* getPet() noexcept;
     const Pet* getPet() const noexcept;
 
-    Human& operator+=(double experience);
+    Human& operator+=(int experience);
     Potion& operator[](int index);
     const Potion& operator[](int index) const;
 
     // Consumes ownership of a non-null reward, even if discarded. Returns true
-    // when equipped/stored, false for an inferior sword or a full potion bag.
+    // when equipped/stored, false if its level is too high, the sword is inferior
+    // or the potion bag is full. Rejected rewards are deleted.
     bool receiveReward(Item* reward);
 
-    // Caller retains ownership if validation fails; successful adoption owns it.
-    void adoptPet(Pet* companion);
     bool canCastSkill() const noexcept;
     int getAttackDamage() const override; // Normal damage, without wear/assist.
     int normalAttackDamage();            // Wear sword and consume queued assist.
