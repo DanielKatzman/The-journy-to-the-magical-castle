@@ -1,61 +1,81 @@
 # The Journey to the Magical Castle
 
-A C++20 course project: a text-based role-playing adventure through a forest,
-the hills and a magical castle.
+A single-player text RPG in C++20. The king gives you the Resurrection Stone.
+Choose Wind, Water or Light, find the Monk and break the spell on the princess.
 
-The repository currently contains the declarations for the 11-class design.
-The class method definitions and interactive game loop are still to be written.
-`main.cpp` is currently a placeholder.
+## Run in Visual Studio
 
-## Open the project
+Open `The_Journy_To_The_Magical_Castle.slnx` with the **Desktop development with C++**
+workload and v145 toolset installed. Select **Debug / x64** and press **Ctrl+F5**.
+The project and filters include all twelve game source files.
 
-Install Visual Studio with the **Desktop development with C++** workload, then
-open `The_Journy_To_The_Magical_Castle.slnx` from the repository root.
-The project uses C++20 and the Visual Studio v145 toolset.
+## Run on macOS or Linux
 
-## Repository layout
+From the repository root, with a C++20 compiler and CMake 3.16 or later, run
 
-```text
-The-journy-to-the-magical-castle/
-|-- .gitattributes
-|-- .gitignore
-|-- README.md
-|-- The_Journy_To_The_Magical_Castle.slnx
-`-- The_Journy_To_The_Magical_Castle/
-    |-- The_Journy_To_The_Magical_Castle.vcxproj
-    |-- The_Journy_To_The_Magical_Castle.vcxproj.filters
-    |-- main.cpp
-    |-- Character.h
-    |-- Human.h
-    |-- Interactable.h
-    |-- Item.h
-    |-- LootTable.h
-    |-- Monster.h
-    |-- Pet.h
-    |-- Potion.h
-    |-- Skill.h
-    |-- Sword.h
-    `-- World.h
+```sh
+cmake -S . -B build
+cmake --build build
+./build/castle
 ```
 
-Keeping the headers and implementations together in the project directory is
-suitable for this course project. When implementing a class, add its matching
-source file beside its header, for example `Human.h` and `Human.cpp`.
+On a Mac with the Command Line Tools installed you can also build directly.
 
-The **Header Files** and **Source Files** nodes in Visual Studio are logical
-groups managed by the filters file. They do not need to be physical directories.
-See [Microsoft's explanation of project filters](https://learn.microsoft.com/en-us/cpp/build/reference/vcxproj-filters-files).
+```sh
+clang++ -std=c++20 -Wall -Wextra -Wpedantic The_Journy_To_The_Magical_Castle/*.cpp -o castle
+./castle
+```
 
-## How headers and source files work
+## Play the first battle
 
-- A `.h` file declares a class: its fields, constructors and method signatures.
-  It uses an include guard to avoid repeated declarations.
-- The matching `.cpp` file includes that header and defines its methods, such as
-  `int Human::getAttackDamage() const`. Non-inline method definitions belong in
-  one source file rather than being repeated across headers.
-- `main.cpp` will contain the input/menu loop and call the `World` manager.
-- When adding a new `.cpp` file, use **Add > New Item** or **Add > Existing Item**
-  on the Visual Studio project so that it is registered for compilation.
+1. Choose **1**, enter a name, and choose an element. Water is useful against the knights.
+2. Choose **4**, then **1** to meet the Forest Mouse.
+3. Choose **5**, then **1** for the mouse. Choose **1** for a normal attack or **2** for a spell. Repeat if the mouse survives.
+4. If Spark appears, choose **4** then **1** to recruit her. You can also return later.
+5. Choose **3** then **2** to reach the hills. Meeting any knight starts one battle against all three.
+6. After the knights, choose **4** for the optional General or use **3** to travel. Entering the castle closes the General encounter for that game.
+
+| Choice | Action |
+| --- | --- |
+| 1 | Start a game. Confirm before replacing an active game. |
+| 2 | View HP, MP, XP, level, area, progress and any live targets. |
+| 3 | Travel to an unlocked area outside battle. |
+| 4 | Start an encounter or recruit Spark. |
+| 5 | Pick an enemy and attack it. A normal hit costs one sword use. A spell costs 3 MP. |
+| 6 | Inspect the equipped sword and numbered potions. |
+| 7 | Drink a potion. In battle only a successful drink costs a turn. |
+| 8 | Ask Spark for +3 damage on the next successful attack, once per battle. |
+| 0 | Exit from the main menu. |
+
+The console uses one-based choices. The C++ methods take zero-based indices.
+Knight numbers stay fixed throughout the battle. An enemy's HP and attack
+are rolled when it is created. Its attack stays fixed until it is replaced.
+The shortcut reduces the Wizard's opening HP by 8 while keeping the original
+maximum visible. A defeat restores the same hero and rerolls only the unfinished
+encounter. The final quest potion is awarded independently of ordinary loot.
+
+## Review the code
+
+All game files are in `The_Journy_To_The_Magical_Castle/`. Each class has
+a header and a matching implementation. No external libraries are required.
+
+- `main.cpp` reads complete lines, checks input, and dispatches the eight actions.
+- `World.cpp` validates encounters, resolves turns and rewards, unlocks areas and handles revival. The optional `World(std::ostream&)` constructor lets the menu receive story and battle messages. The supplied stream must outlive the world.
+- `Human.cpp` handles the hero's skill, level, equipped sword, companion and potion array.
+- `LootTable.cpp` transfers ownership on a draw and uses virtual `clone()` for deep copies.
+- `GameUtils.h` contains the shared random roll and element display functions.
+
+## Run the tests
+
+After building with CMake, run the tests from the repository root.
+
+```sh
+(cd build && ctest --output-on-failure)
+```
+
+The separate `tests/game_tests.cpp` executable checks ownership, level-ups,
+invalid actions and 600 seeded journeys across both routes and all three
+elements. The exact encounters depend on the platform's random number generator.
 
 ## Files committed to Git
 

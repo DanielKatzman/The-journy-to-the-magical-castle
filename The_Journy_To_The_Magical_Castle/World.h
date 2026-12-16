@@ -26,6 +26,8 @@ private:
     Pet* wildPet;       // Owned only until transferred to Human::pet.
     LootTable lootTable; // Containment by value.
 
+    std::ostream* events = nullptr; // Optional borrowed stream for action results.
+
     Area currentArea;
     bool areaCleared[AREA_COUNT];
     bool generalDefeated;
@@ -36,10 +38,14 @@ private:
     int firstTargetIndex;
     int targetCount;
 
+    void requireGame() const;
+    void requirePlayable() const;
+    void resetBattle() noexcept;
     void clearGame() noexcept;
     void clearMonsters() noexcept;
     void createMonsters();
     Monster* createMonster(Monster::Type type);
+    int firstAvailableMonster() const;
     Interactable& interactionAt(int index);
     Monster& targetAt(int index);
     bool canStartEncounter(Encounter encounter) const;
@@ -51,6 +57,7 @@ private:
 
 public:
     World(); // No active game until newGame is called.
+    explicit World(std::ostream& out); // The menu supplies the event stream.
     // Entity World& members require a stable manager address.
     World(const World&) = delete;
     World& operator=(const World&) = delete;
