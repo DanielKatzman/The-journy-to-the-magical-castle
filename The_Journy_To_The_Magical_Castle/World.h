@@ -15,6 +15,11 @@ public:
     enum class Area { FOREST, HILLS, CASTLE };
     enum class Encounter { NONE, FOREST, KNIGHTS, GENERAL, CASTLE };
     enum class Action { NORMAL_ATTACK = 1, CAST_SKILL = 2 };
+    // A single attack can award at most one item. main displays this result.
+    enum class RewardOutcome {
+        NONE, NO_ELIGIBLE_ITEM, SWORD_EQUIPPED, POTION_ADDED,
+        SWORD_DISCARDED, POTION_BAG_FULL
+    };
 
     static constexpr int AREA_COUNT = 3;
     static constexpr int MONSTER_COUNT = 6;
@@ -36,15 +41,19 @@ private:
     int firstTargetIndex;
     int targetCount;
 
+    void requireGame() const;
+    void requirePlayable() const;
+    void resetBattle() noexcept;
     void clearGame() noexcept;
     void clearMonsters() noexcept;
     void createMonsters();
     Monster* createMonster(Monster::Type type);
+    int firstAvailableMonster() const;
     Interactable& interactionAt(int index);
     Monster& targetAt(int index);
     bool canStartEncounter(Encounter encounter) const;
     void prepareEncounter(Encounter encounter);
-    void onMonsterDefeated(Monster& monster);
+    RewardOutcome onMonsterDefeated(Monster& monster);
     void performEnemyTurn();
     void finishEncounter();
     void reviveHero(); // Keep lootTable, equipment, experience and recruited pet.
@@ -58,6 +67,8 @@ public:
 
     bool hasGame() const noexcept;
     bool hasWon() const noexcept;
+    bool hasEnteredCastle() const noexcept;
+    bool isGeneralDefeated() const noexcept;
     bool isBattleActive() const noexcept;
     Area getCurrentArea() const noexcept;
     bool isAreaUnlocked(Area area) const;
@@ -78,11 +89,12 @@ public:
     void startBattle(Monster& monster);
     void recruitPet(Pet& companion);
 
-    void performTurn(Action action, int targetIndex);
+    RewardOutcome performTurn(Action action, int targetIndex);
     bool drinkPotion(int index); // Enemy response only if a potion was consumed.
     void requestPetAssist();     // Once per battle, without consuming a turn.
 
-    // main supplies the stream and handles user input; no direct cin/cout here.
+    // Only these explicit display methods write output. State-changing methods
+    // return results; main handles input, narrative and action messages.
     void writeStatus(std::ostream& out) const;
     void writeInventory(std::ostream& out) const;
     void writeAreas(std::ostream& out) const;

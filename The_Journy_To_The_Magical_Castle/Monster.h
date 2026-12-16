@@ -14,7 +14,7 @@ private:
     Type type;
     int attackDamage;
     Skill::Element weakness;
-    double experienceReward;
+    int experienceReward;
     bool rewardClaimed;
 
 public:
@@ -23,7 +23,7 @@ public:
 
     Type getType() const noexcept;
     Skill::Element getWeakness() const noexcept;
-    double getExperienceReward() const noexcept;
+    int getExperienceReward() const noexcept;
     bool hasRewardBeenClaimed() const noexcept;
     bool claimReward() noexcept; // Succeeds only once, and only after death.
 
